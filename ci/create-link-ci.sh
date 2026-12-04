@@ -66,6 +66,22 @@ if [ "$normal_test_proceed" = true ]; then
 
     docker compose -f $testLinkFile up -d --wait
     docker compose -f $testLinkFile exec link ping 10.0.0.1 -c 1
+
+    # both ends of the tunnel use the same preshared key (create-link hands the gateway's to the client)
+    GATEWAY_PSK=$(docker exec $DASHED_FQDN wg show link0 preshared-keys | awk '{print $2}')
+    CLIENT_PSK=$(docker compose -f $testLinkFile exec -T link wg show link0 preshared-keys | awk '{print $2}')
+    if [[ -z "$GATEWAY_PSK" || "$GATEWAY_PSK" == "(none)" || "$GATEWAY_PSK" != "$CLIENT_PSK" ]]; then
+        FAILED="true"
+        echo -e "\033[0;31m WireGuard preshared key missing or different on the two ends\033[0m"
+    else
+        echo -e "\033[0;32m WireGuard preshared key set, same on both ends\033[0m"
+    fi
+    # and the keys stay out of the link's log
+    if docker compose -f $testLinkFile logs link 2>&1 | grep -qF "$CLIENT_PSK"; then
+        FAILED="true"
+        echo -e "\033[0;31m preshared key printed in the link's log\033[0m"
+    fi
+
     # assert http response code was 200
     # asserts basic auth is working with user: admin, password: admin
     

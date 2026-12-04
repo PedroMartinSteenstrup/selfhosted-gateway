@@ -3,9 +3,19 @@
     https_port 8443
     servers {
         listener_wrappers {
-            proxy_protocol
+            # the gateway (10.0.0.1 over the tunnel) prepends PROXY protocol with the real peer: a Cloudflare edge,
+            # as the gateway VPS only accepts 443 from Cloudflare. Without `allow` the header was ignored and every
+            # request looked like it came from 10.0.0.1.
+            proxy_protocol {
+                allow 10.0.0.1/32
+            }
             tls
         }
+        # the visitor's address, from Cloudflare's CF-Connecting-IP, which Cloudflare overwrites (can't be spoofed),
+        # trusted only from Cloudflare's ranges (https://www.cloudflare.com/ips, 2026-12-04). The reverse_proxy in
+        # entrypoint.sh passes it on as X-Forwarded-For: {client_ip}.
+        trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+        client_ip_headers CF-Connecting-IP
     }
 }
 

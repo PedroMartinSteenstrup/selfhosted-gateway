@@ -1,7 +1,16 @@
 #!/bin/sh
 set -euxo pipefail
 
-echo $GATEWAY_CLIENT_WG_PRIVKEY > /etc/wireguard/link0.key
+# keys: no xtrace here, or they end up in `docker logs`
+set +x
+(umask 077; echo "$GATEWAY_CLIENT_WG_PRIVKEY" > /etc/wireguard/link0.key)
+# preshared key from create-link (links created before it existed have none and keep working without)
+PSK_ARGS=""
+if [ -n "${GATEWAY_LINK_WG_PSK:-}" ]; then
+    (umask 077; echo "$GATEWAY_LINK_WG_PSK" > /etc/wireguard/link0.psk)
+    PSK_ARGS="preshared-key /etc/wireguard/link0.psk"
+fi
+set -x
 
 cleanupLink() {
     if ip link show link0 > /dev/null 2>&1; then
@@ -20,7 +29,7 @@ ip addr add 10.0.0.2/24 dev link0
 ip link set link0 up
 ip link set link0 mtu $LINK_MTU
 
-wg set link0 peer $GATEWAY_LINK_WG_PUBKEY allowed-ips 10.0.0.1/32 persistent-keepalive 30 endpoint $GATEWAY_ENDPOINT
+wg set link0 peer $GATEWAY_LINK_WG_PUBKEY allowed-ips 10.0.0.1/32 persistent-keepalive 30 endpoint $GATEWAY_ENDPOINT $PSK_ARGS
 
 if [ -z ${FORWARD_ONLY+x} ]; then
 
@@ -37,6 +46,7 @@ $EXPOSE {
             read_buffer 8192
          }
          header_up X-Forwarded-Proto {scheme}
+         header_up X-Forwarded-For {client_ip}
        }
 END
 )
@@ -49,6 +59,7 @@ $EXPOSE {
             read_buffer 8192
          }
          header_up X-Forwarded-Proto {scheme}
+         header_up X-Forwarded-For {client_ip}
        }
 END
 )
@@ -57,6 +68,7 @@ END
          EXPOSE=$(cat <<-END
 $EXPOSE {
          header_up X-Forwarded-Proto {scheme}
+         header_up X-Forwarded-For {client_ip}
        }
 END
 )

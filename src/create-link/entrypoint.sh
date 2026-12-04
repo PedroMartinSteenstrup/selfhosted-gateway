@@ -68,6 +68,8 @@ RESULT=($LINK_ENV)
 
 export GATEWAY_LINK_WG_PUBKEY="${RESULT[0]}"
 export GATEWAY_ENDPOINT="${GATEWAY_IP}:${RESULT[1]}"
+# empty from a gateway whose remote.sh predates preshared keys; the client link then runs without one
+export GATEWAY_LINK_WG_PSK="${RESULT[2]:-}"
 
 # save snippet variables to .env file: it holds the client's WireGuard private key, so owner-only, and owned by the
 # caller (WORKDIR_OWNER=uid:gid, set by `make link`) instead of root
