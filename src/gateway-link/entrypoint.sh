@@ -1,12 +1,18 @@
 #!/bin/sh
 
 KEY_PATH="/etc/wireguard/link0.key"
+# WireGuard preshared key: a symmetric layer on top of the key exchange (post-quantum resistance). Generated here like
+# the private key, read back by create-link/remote.sh and handed to the client link with the rest of its env.
+PSK_PATH="/etc/wireguard/link0.psk"
 
 if [ ! -f "$KEY_PATH" ]; then
     WG_PRIVKEY=$(wg genkey)
     echo $WG_PRIVKEY > "$KEY_PATH"
 else
     echo "A WireGuard private key already exists at $KEY_PATH."
+fi
+if [ ! -f "$PSK_PATH" ]; then
+    (umask 077; wg genpsk > "$PSK_PATH")
 fi
 
 
@@ -18,7 +24,7 @@ ip addr add 10.0.0.1/24 dev link0
 ip link set link0 up
 ip link set link0 mtu $LINK_MTU
 
-wg set link0 peer $LINK_CLIENT_WG_PUBKEY allowed-ips 10.0.0.2/32
+wg set link0 peer $LINK_CLIENT_WG_PUBKEY allowed-ips 10.0.0.2/32 preshared-key "$PSK_PATH"
 
 #iptables forward port 80, 443 to 10.0.0.2:80/443
 iptables -A FORWARD -i eth0 -o link0 -p tcp --syn --dport 80 -m conntrack --ctstate NEW -j ACCEPT

@@ -15,9 +15,15 @@ docker rm -f $CONTAINER_ID > /dev/null 2>&1
 
 # create gateway-link container
 CONTAINER_ID=$(docker run --name $CONTAINER_NAME --network $GATEWAY_NETWORK -p $WIREGUARD_PORT:18521/udp --cap-add NET_ADMIN --restart unless-stopped -it -e LINK_CLIENT_WG_PUBKEY=$LINK_CLIENT_WG_PUBKEY -d fractalnetworks/gateway-link:latest)
-# get gateway-link WireGuard pubkey
+# the entrypoint writes the private and preshared keys first thing; give it a moment
+for _ in $(seq 1 20); do
+  docker exec $CONTAINER_NAME test -s /etc/wireguard/link0.psk && break
+  sleep 0.5
+done
+# get gateway-link WireGuard pubkey and the link's preshared key
 GATEWAY_LINK_WG_PUBKEY=$(docker exec $CONTAINER_NAME bash -c 'cat /etc/wireguard/link0.key |wg pubkey')
+GATEWAY_LINK_WG_PSK=$(docker exec $CONTAINER_NAME cat /etc/wireguard/link0.psk)
 # get randomly assigned WireGuard port
 #WIREGUARD_PORT=$(docker port $CONTAINER_NAME 18521/udp| head -n 1| sed "s/0\.0\.0\.0://")
 
-echo "$GATEWAY_LINK_WG_PUBKEY $WIREGUARD_PORT"
+echo "$GATEWAY_LINK_WG_PUBKEY $WIREGUARD_PORT $GATEWAY_LINK_WG_PSK"
