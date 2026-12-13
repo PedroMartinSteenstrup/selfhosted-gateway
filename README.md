@@ -1,8 +1,9 @@
 ## Self-hosted Gateway
 
-Fork of [fractalnetworks/selfhosted-gateway](https://github.com/fractalnetworks/selfhosted-gateway). It adds mounted
-TLS certs on the link (e.g. Cloudflare Origin CA) and is tuned for a gateway VPS behind Cloudflare's proxy. See
-[Fork changes](#fork-changes) and [Known issues](#known-issues) before deploying.
+Standalone project, originally based on
+[fractalnetworks/selfhosted-gateway](https://github.com/fractalnetworks/selfhosted-gateway). No code or image is pulled from
+there. It adds mounted TLS certs on the link (e.g. Cloudflare Origin CA) and is tuned for a gateway VPS behind
+Cloudflare's proxy. See [Changes from the original](#changes-from-the-original) and [Known issues](#known-issues) before deploying.
 
 **Jump to [Getting Started](#getting-started)**
 
@@ -19,7 +20,7 @@ TLS certs on the link (e.g. Cloudflare Origin CA) and is tuned for a gateway VPS
 - Optional basic authentication and mTLS on the client link.
 - `FORWARD_ONLY` mode: raw TCP forwarding of 80/443 with socat, for an existing reverse proxy that does its own TLS.
 
-## Video Overview & Setup Guide (upstream)
+## Video Overview & Setup Guide (original project)
 <a href="http://www.youtube.com/watch?feature=player_embedded&v=VCH8-XOikQc" target="_blank">
  <img src="http://img.youtube.com/vi/VCH8-XOikQc/0.jpg" alt="Watch the video" width="560" height="315" border="10" />
 </a>
@@ -87,7 +88,8 @@ foo@local:~/selfhosted-gateway$ make docker
 foo@local:~/selfhosted-gateway$ make link GATEWAY=root@203.0.113.10:22 SSH_KEY=~/.ssh/gateway_ed25519 FQDN=nginx.mydomain.com EXPOSE=nginx:80
 # docker compose --env-file ./nginx-mydomain-com.env ...
   link:
-    image: fractalnetworks/gateway-client:latest
+    image: localhost/gateway-client:latest
+    pull_policy: never
     environment:
       LINK_DOMAIN: nginx.mydomain.com
       EXPOSE: nginx:80
@@ -134,7 +136,8 @@ GATEWAY_CLIENT_WG_PRIVKEY=4M7Ap0euzTxq7gTA/WIYIt3nU+i2FvHUc9eYTFQ2CGI=
       nginx:
         image: nginx:latest
       link:
-        image: fractalnetworks/gateway-client:latest
+        image: localhost/gateway-client:latest
+        pull_policy: never
         env_file:
           - link.env   # LINK_DOMAIN, EXPOSE, GATEWAY_*, the WireGuard key: from make link
         environment:   # anything else, e.g. the TLS mode. Don't repeat link.env's variables here, they'd win
@@ -151,9 +154,9 @@ GATEWAY_CLIENT_WG_PRIVKEY=4M7Ap0euzTxq7gTA/WIYIt3nU+i2FvHUc9eYTFQ2CGI=
     ```
    Pasting the printed snippet into `environment:` works as well, but then the private key is in your compose file.
 
-   The images are built locally under the upstream `fractalnetworks/*` names. Run `make docker` on every host that
-   uses them (or build `src/client-link` alone on the client), as pulling `fractalnetworks/gateway-client:latest`
-   from Docker Hub gets upstream's image without this fork's changes.
+   The images only exist where you build them: run `make docker` on every host that uses them (or build
+   `src/client-link` alone on the client). Docker never looks up `localhost/*` names on Docker Hub, and with
+   `pull_policy: never` a missing image is an error instead of a download.
 
 5. Start your docker compose project as you would normally (`docker compose up -d`).
 
@@ -210,7 +213,7 @@ checks that other commands are refused.
 `make link` needs no input apart from the agent's approval of the key, so it can run from a provisioning tool. The
 contract is the `.env` file:
 
-- Run the `fractalnetworks/gateway-cli` container the way the `link` target does, without `-t`, and with
+- Run the `localhost/gateway-cli` container the way the `link` target does, without `-t`, and with
   `-e WORKDIR_OWNER=<uid>:<gid>` so the file is owned by the user running the tool. The file is written to the
   directory mounted at `/workdir`, named after the domain (`app.example.com` → `app-example-com.env`).
 - Keep that file as the link's source of truth and copy it to the client as `link.env`.
@@ -220,7 +223,7 @@ contract is the `.env` file:
 
 ## Client link configuration
 
-Environment variables of the `link` service (`fractalnetworks/gateway-client`):
+Environment variables of the `link` service (`localhost/gateway-client`):
 
 | Variable | Required | Description |
 |---|---|---|
@@ -277,7 +280,8 @@ services:
   app:
     image: traefik:latest
   link:
-    image: fractalnetworks/gateway-client:latest
+    image: localhost/gateway-client:latest
+    pull_policy: never
     environment:
       LINK_DOMAIN: sub.mydomain.com
       EXPOSE: app:80
@@ -310,7 +314,8 @@ services:
   app:
     image: traefik:latest
   link:
-    image: fractalnetworks/gateway-client:latest
+    image: localhost/gateway-client:latest
+    pull_policy: never
     environment:
       LINK_DOMAIN: sub.mydomain.com
       EXPOSE: https://app:443
@@ -364,7 +369,7 @@ Keep in mind, this might affect any corporate firewall as there is no way to ter
 ### Show all links running on a Gateway
 Each link is a `gateway-link` container named after its domain (`app.example.com` → `app-example-com`):
 ```
-$ docker ps --filter ancestor=fractalnetworks/gateway-link:latest
+$ docker ps --filter ancestor=localhost/gateway-link:latest
 ```
 
 ### Remove a link
@@ -392,7 +397,7 @@ nginx writes `/var/log/nginx/access.log` and `error.log`, mounted on the host fo
 
 | Target | Where | What |
 |---|---|---|
-| `make docker` | both | Build all four images under the `fractalnetworks/*:latest` names. |
+| `make docker` | both | Build all four images under the `localhost/*:latest` names. |
 | `make setup` | gateway | Create the `gateway` docker network. |
 | `make gateway` | gateway | Build, then run the nginx gateway (80, 443, 5201). |
 | `make link GATEWAY=user@host[:port] [SSH_KEY=path] FQDN=... EXPOSE=svc:port` | client | Create a gateway-link over SSH and print the client snippet. |
@@ -418,9 +423,9 @@ nginx writes `/var/log/nginx/access.log` and `error.log`, mounted on the host fo
 ### Terminology
 - `Link` - A dedicated WireGuard tunnel between a local container (client) and the remote container running on the Gateway through which Reverse Proxy traffic is routed. A link is comprised of 2 pieces, the local or client link and the gateway or remote link.
 
-## Fork changes
+## Changes from the original
 
-Compared to upstream:
+- Images are named `localhost/*`, built locally and never pulled.
 - `TLS_CERT_FILE` / `TLS_KEY_FILE` on the client link for a mounted cert (e.g. Cloudflare Origin CA).
 - No basic auth on the gateway's port 80.
 - The gateway image is pinned to `nginx:1.29-bookworm`, logs to files for fail2ban, and publishes iperf3 on 5201.
@@ -430,7 +435,7 @@ Compared to upstream:
 - `GATEWAY_ENDPOINT` comes from the ssh target, not the domain's DNS (a Cloudflare IP when proxied).
 - The link `.env` is written `600` and owned by the caller.
 - `link-compose-snippet.yml` reads the client key as `GATEWAY_CLIENT_WG_PRIVKEY`, the `.env`'s name, so the template
-  works with `--env-file` (upstream reads `${WG_PRIVKEY}`).
+  works with `--env-file` (the original reads `${WG_PRIVKEY}`).
 - Client link on `caddy:2.11`, Dependabot for the base images and actions.
 
 ## Known issues

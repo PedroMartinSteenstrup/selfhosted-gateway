@@ -1,6 +1,7 @@
 services:
   link:
-    image: fractalnetworks/gateway-client:latest
+    image: localhost/gateway-client:latest
+    pull_policy: never
     environment:
       LINK_DOMAIN: ssh.gateway.host # resolves to same ip as gateway.host
       EXPOSE: nginx:443

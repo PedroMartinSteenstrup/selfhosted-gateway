@@ -1,5 +1,6 @@
   link:
-    image: fractalnetworks/gateway-client:latest
+    image: localhost/gateway-client:latest
+    pull_policy: never
     environment:
       LINK_DOMAIN: ${LINK_DOMAIN}
       EXPOSE: ${EXPOSE}

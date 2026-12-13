@@ -17,24 +17,24 @@ LINK_MOUNTS = -v "$$PWD:/workdir" \
 	$(if $(KNOWN_HOSTS_FILE),-v "$(abspath $(KNOWN_HOSTS_FILE)):/run/secrets/known_hosts:ro")
 
 docker:
-	docker build -t fractalnetworks/selfhosted-gateway:latest ./src/gateway/
-	docker build -t fractalnetworks/gateway-link:latest ./src/gateway-link/
-	docker build -t fractalnetworks/gateway-client:latest ./src/client-link/
-	docker build -t fractalnetworks/gateway-cli:latest ./src/create-link/
+	docker build -t localhost/selfhosted-gateway:latest ./src/gateway/
+	docker build -t localhost/gateway-link:latest ./src/gateway-link/
+	docker build -t localhost/gateway-client:latest ./src/client-link/
+	docker build -t localhost/gateway-cli:latest ./src/create-link/
 
 setup:
 	docker network create $(GATEWAY_NETWORK)
 
 gateway: docker
-	docker run --network $(GATEWAY_NETWORK) --restart unless-stopped -p 80:80 -p 443:443 -p 5201:5201 -v /var/log/nginx:/var/log/nginx:rw -e NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx -it -d fractalnetworks/selfhosted-gateway:latest
+	docker run --pull=never --network $(GATEWAY_NETWORK) --restart unless-stopped -p 80:80 -p 443:443 -p 5201:5201 -v /var/log/nginx:/var/log/nginx:rw -e NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx -it -d localhost/selfhosted-gateway:latest
 
 link:
 	$(CHECK_SSH_KEY)
-	docker run -e GATEWAY_NETWORK=$(GATEWAY_NETWORK) -e WORKDIR_OWNER=$$(id -u):$$(id -g) $(if $(GATEWAY_ENDPOINT_HOST),-e GATEWAY_ENDPOINT_HOST=$(GATEWAY_ENDPOINT_HOST)) $${SSH_AUTH_SOCK:+-e SSH_AUTH_SOCK=$$SSH_AUTH_SOCK -v $$SSH_AUTH_SOCK:$$SSH_AUTH_SOCK} $(LINK_MOUNTS) --rm -it fractalnetworks/gateway-cli:latest $(GATEWAY) $(FQDN) $(EXPOSE)
+	docker run --pull=never -e GATEWAY_NETWORK=$(GATEWAY_NETWORK) -e WORKDIR_OWNER=$$(id -u):$$(id -g) $(if $(GATEWAY_ENDPOINT_HOST),-e GATEWAY_ENDPOINT_HOST=$(GATEWAY_ENDPOINT_HOST)) $${SSH_AUTH_SOCK:+-e SSH_AUTH_SOCK=$$SSH_AUTH_SOCK -v $$SSH_AUTH_SOCK:$$SSH_AUTH_SOCK} $(LINK_MOUNTS) --rm -it localhost/gateway-cli:latest $(GATEWAY) $(FQDN) $(EXPOSE)
 
 link-macos:
 	$(CHECK_SSH_KEY)
-	docker run -v /run/host-services/ssh-auth.sock:/run/host-services/ssh-auth.sock -e GATEWAY_NETWORK=$(GATEWAY_NETWORK) -e WORKDIR_OWNER=$$(id -u):$$(id -g) $(if $(GATEWAY_ENDPOINT_HOST),-e GATEWAY_ENDPOINT_HOST=$(GATEWAY_ENDPOINT_HOST)) -e SSH_AUTH_SOCK="/run/host-services/ssh-auth.sock" $(LINK_MOUNTS) --rm -it fractalnetworks/gateway-cli:latest $(GATEWAY) $(FQDN) $(EXPOSE)
+	docker run --pull=never -v /run/host-services/ssh-auth.sock:/run/host-services/ssh-auth.sock -e GATEWAY_NETWORK=$(GATEWAY_NETWORK) -e WORKDIR_OWNER=$$(id -u):$$(id -g) $(if $(GATEWAY_ENDPOINT_HOST),-e GATEWAY_ENDPOINT_HOST=$(GATEWAY_ENDPOINT_HOST)) -e SSH_AUTH_SOCK="/run/host-services/ssh-auth.sock" $(LINK_MOUNTS) --rm -it localhost/gateway-cli:latest $(GATEWAY) $(FQDN) $(EXPOSE)
 
 link-ci:
 	./ci/create-link-ci.sh $(GATEWAY) $(FQDN) nginx:80

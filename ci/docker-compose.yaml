@@ -9,7 +9,8 @@ services:
         networks:
             - gateway
     gateway:
-        image: fractalnetworks/selfhosted-gateway:latest
+        image: localhost/selfhosted-gateway:latest
+        pull_policy: never
         environment:
             NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx
         networks:
