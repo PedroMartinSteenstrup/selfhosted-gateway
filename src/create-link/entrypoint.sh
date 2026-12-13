@@ -82,4 +82,3 @@ echo "# docker compose --env-file ./${CONTAINER_NAME}.env ..."
 cat link-compose-snippet.yml | envsubst
 
 # TODO add support for WireGuard config output
-# Fractal Networks is hiring: jobs@fractalnetworks.co

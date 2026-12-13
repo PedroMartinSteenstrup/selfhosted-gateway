@@ -37,10 +37,10 @@ trap cleanup EXIT
 
 # The CI key is restricted to link creation (gateway-link-command): anything else must be refused
 echo "******************* Test the link key can't do anything else *******************"
-VALID_PUBKEY=$(docker run --rm --entrypoint sh fractalnetworks/gateway-cli:latest -c 'wg genkey | wg pubkey')
+VALID_PUBKEY=$(docker run --pull=never --rm --entrypoint sh localhost/gateway-cli:latest -c 'wg genkey | wg pubkey')
 function ssh_gateway {
-    docker run --network gateway -e SSH_AUTH_SOCK=$SSH_AUTH_SOCK -v $SSH_AUTH_SOCK:$SSH_AUTH_SOCK --rm --entrypoint ssh \
-        fractalnetworks/gateway-cli:latest -o StrictHostKeyChecking=accept-new -o LogLevel=ERROR $1 "${@:2}" < /dev/null
+    docker run --pull=never --network gateway -e SSH_AUTH_SOCK=$SSH_AUTH_SOCK -v $SSH_AUTH_SOCK:$SSH_AUTH_SOCK --rm --entrypoint ssh \
+        localhost/gateway-cli:latest -o StrictHostKeyChecking=accept-new -o LogLevel=ERROR $1 "${@:2}" < /dev/null
 }
 for denied in "docker ps" "bash -s -- ../x $VALID_PUBKEY gateway" "bash -s -- x $VALID_PUBKEY host" "bash -s -- x not-a-key gateway"; do
     if out=$(ssh_gateway $1 "$denied" 2>&1) || ! grep -q "gateway-link-command" <<< "$out"; then
@@ -59,7 +59,7 @@ if [ "$normal_test_proceed" = true ]; then
 
     # generate a docker compose using templates + output
     cat test-link.template.yaml > $testLinkFile
-    docker run --network gateway -e SSH_AGENT_PID=$SSH_AGENT_PID -e SSH_AUTH_SOCK=$SSH_AUTH_SOCK -v $SSH_AUTH_SOCK:$SSH_AUTH_SOCK --rm fractalnetworks/gateway-cli:latest $1 $2 $3 >> $testLinkFile
+    docker run --pull=never --network gateway -e SSH_AGENT_PID=$SSH_AGENT_PID -e SSH_AUTH_SOCK=$SSH_AUTH_SOCK -v $SSH_AUTH_SOCK:$SSH_AUTH_SOCK --rm localhost/gateway-cli:latest $1 $2 $3 >> $testLinkFile
     cat network.yaml >> $testLinkFile
     # set the gateway endpoint to the gateway link container
     sed -i "s/^\(\s*GATEWAY_ENDPOINT:\).*/\1 $DASHED_FQDN:18521/" $testLinkFile
@@ -115,7 +115,7 @@ if [ "$caddy_greenlight" = true ]; then
 
     # build new docker compose using template + output + template
     cat test-link-caddyTLS.template.yaml > $testLinkFile
-    docker run --network gateway -e SSH_AGENT_PID=$SSH_AGENT_PID -e SSH_AUTH_SOCK=$SSH_AUTH_SOCK -v $SSH_AUTH_SOCK:$SSH_AUTH_SOCK --rm fractalnetworks/gateway-cli:latest $1 $2 https://nginx >> $testLinkFile
+    docker run --pull=never --network gateway -e SSH_AGENT_PID=$SSH_AGENT_PID -e SSH_AUTH_SOCK=$SSH_AUTH_SOCK -v $SSH_AUTH_SOCK:$SSH_AUTH_SOCK --rm localhost/gateway-cli:latest $1 $2 https://nginx >> $testLinkFile
     cat network.yaml >> $testLinkFile
 
     # Go inside $testLinkFile and change... (requires the commented options to be there! Can change later)
